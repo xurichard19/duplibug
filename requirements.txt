@@ -5,3 +5,4 @@ requests
 python-dotenv
 scikit-learn
 sentence-transformers
+streamlit>=1.45,<2

@@ -51,6 +51,16 @@ class Retriever:
         semantic = top100(older, dense.score(self.embeddings, query, end))
         return {"bm25": keyword[:20], "dense": semantic[:20], "hybrid": rrf(keyword, semantic)}
 
+    def search_text(self, text, created_at):
+        end = self.times.searchsorted(created_at, side="left")
+        if not end:
+            return []
+        older = self.ids[:end]
+        vector = dense.encoder().encode(text, normalize_embeddings=True)
+        keyword = top100(older, self.bm25.score_text(text, end))
+        semantic = top100(older, self.embeddings[:end] @ vector)
+        return rrf(keyword, semantic)
+
     def retrieve(self, query_id):
         matches = self.rankings(query_id)
         return matches["bm25"], matches["hybrid"]

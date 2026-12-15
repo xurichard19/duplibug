@@ -1,8 +1,12 @@
 from pathlib import Path
-import re
 import networkx as nx
 import pandas as pd
 import requests
+
+if __package__:
+    from .clean import clean_text
+else:
+    from clean import clean_text
 
 raw = Path("data/raw")
 raw.mkdir(parents=True, exist_ok=True)
@@ -24,21 +28,9 @@ reports.columns = ["issue_id", "summary", "description", "created_at"]
 
 
 # clean duplication hints
-issue_url = r"\b(?:https?://[\w.-]+|bugzilla\.mozilla\.org|bugzil\.la|github\.com)/(?:show_bug\.cgi\?[^\s<>]*?\bid=\d+|(?<=bugzil\.la/)\d+|(?:[\w.-]+/)*issues?/(?:detail\?id=)?\d+)(?:[#&][\w=&%-]+)?"
-issue_id = r"\b(?:bugs?|issues?|tickets?)\s*(?:ids?\s*)?[:#-]?\s*\d+\b|(?<!\w)#\d+\b"
-ref = rf"(?:{issue_url}|{issue_id}|\d{{5,}}\b|(?:that|this|another) (?:bug|issue|report))"
-hint = rf"\b(?:dup(?:e|licate)? (?:of|for|after)|clone of|same (?:bug|issue|problem) as(?: in)?|likely the same as)\s+{ref}"
-note = r"\b(?:mark(?:ed)? (?:this |it )?(?:as )?(?:a )?duplicate|resolved as (?:a )?duplicate|(?:this|that) (?:bug |issue |report )?is (?:a )?dupe)\b"
-references = re.compile(rf"{hint}|{issue_url}|{issue_id}|{note}", re.I)
 known_ids = set(reports["issue_id"].astype(str))
-
-def clean_text(text):
-    text = references.sub("[redacted]", text)
-    # catch bare issue ids without removing unrelated numbers
-    return re.sub(r"\b\d{5,}\b", lambda m: "[redacted]" if m[0] in known_ids else m[0], text)
-
 for column in ["summary", "description"]:
-    reports[column] = reports[column].map(clean_text)
+    reports[column] = reports[column].map(lambda text: clean_text(text, known_ids))
 
 reports.to_csv(processed / "reports.csv", index=False)
 

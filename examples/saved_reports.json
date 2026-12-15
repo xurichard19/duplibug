@@ -1,0 +1,303 @@
+[
+  {
+    "issue_id": 1844982,
+    "title": "`Select All` will also select menu items.",
+    "description": "\n\nSteps to reproduce the problem:\n1. Open pdf  (e.g. https://www.africau.edu/images/default/sample.pdf )\n2. Right-click on the pdf and select `Select All`\n3. Click on `>>` Tools button at the end of PDF viewer toolbar\n\nWhat is the expected behavior? (add screenshot)\nMenu items should be normal text, not highlighted.\n\nWhat went wrong? (add screenshot)\nMenu items are selected, highlighted.\nSee attached screenshot.",
+    "evidence": {
+      "symptom": {
+        "value": "Menu items are selected, highlighted.",
+        "quote": "Menu items are selected, highlighted."
+      },
+      "reproduction_steps": {
+        "value": "Open pdf (e.g. https://www.africau.edu/images/default/sample.pdf ), right-click on the pdf and select `Select All`, then click on `>>` Tools button at the end of PDF viewer toolbar",
+        "quote": "1. Open pdf  (e.g. https://www.africau.edu/images/default/sample.pdf )\n2. Right-click on the pdf and select `Select All`\n3. Click on `>>` Tools button at the end of PDF viewer toolbar"
+      },
+      "component": {
+        "value": "PDF viewer toolbar menu",
+        "quote": "3. Click on `>>` Tools button at the end of PDF viewer toolbar"
+      },
+      "environment": null,
+      "error_message": null
+    },
+    "matches": [
+      {
+        "issue_id": 1844316,
+        "title": "Clicking \"Select All\" on a pdf file highlights and selects all options under \"Tools\" panel",
+        "score": 90,
+        "evidence": {
+          "symptom": {
+            "value": "All context menu options under the 'Tools' panel are highlighted and selected.",
+            "quote": "[Actual result]:\n- All context menu options under the \"Tools\" panel are highlighted and selected."
+          },
+          "reproduction_steps": {
+            "value": "1. Launch Firefox\n2. Open a random *.pdf file (e.g. https://www.africau.edu/images/default/sample.pdf)\n3. Right-click on the pdf file\n4. Choose the 'Select All' context menu option\n5. Click the 'Tools' button",
+            "quote": "[Steps to reproduce]:\n1. Launch Firefox\n2. Open a random *.pdf file (e.g. https://www.africau.edu/images/default/sample.pdf)\n3. Right-click on the pdf file\n4. Choose the \"Select All\" context menu option\n5. Click the \"Tools\" button"
+          },
+          "component": {
+            "value": "'Tools' panel context menu options selection",
+            "quote": "Clicking \"Select All\" on a pdf file highlights and selects all options under \"Tools\" panel [Affected versions]:"
+          },
+          "environment": {
+            "value": "Firefox 115.0.2 (64-bit) on MacOS 13.3.1 (22E261)",
+            "quote": "- Firefox 115.0.2 (64-bit)\n\n[Affected platforms]:\n- MacOS 13.3.1 (22E261)"
+          },
+          "error_message": null
+        },
+        "reason": "Both reporters right-click a PDF, choose Select All, and then find the Tools menu items highlighted.",
+        "difference": null,
+        "field": "reproduction_steps"
+      },
+      {
+        "issue_id": 1844980,
+        "title": "\"Select All\" context menu option in Presentation Mode is clickable instead of being greyed out to reflect the disabled text selection function",
+        "score": 65,
+        "evidence": {
+          "symptom": {
+            "value": "\"Select All\" context menu option is clickable instead of being greyed out to reflect the disabled text selection function",
+            "quote": "\"Select All\" context menu option in Presentation Mode is clickable instead of being greyed out to reflect the disabled text selection function [Affected versions]:"
+          },
+          "reproduction_steps": {
+            "value": "Launch Firefox; Open a random *.pdf file; Click the \"Switch to Presentation Mode\" button; Right click in the document; Observe the \"Select All\" context menu option",
+            "quote": "1. Launch Firefox\n2. Open a random *.pdf file (e.g. https://www.africau.edu/images/default/sample.pdf)\n3. Click the \"Switch to Presentation Mode\" button\n4. Right click in the document \n5. Observe the \"Select All\" context menu option."
+          },
+          "component": {
+            "value": "\"Select All\" context menu option in Presentation Mode",
+            "quote": "\"Select All\" context menu option in Presentation Mode is clickable instead of being greyed out to reflect the disabled text selection function [Affected versions]:"
+          },
+          "environment": {
+            "value": "Firefox 115.0.2 (64-bit) on Mac 13.3.1 (22E261)",
+            "quote": "- 115.0.2 (64-bit)\n\n[Affected platforms]:\n- Mac 13.3.1 (22E261)"
+          },
+          "error_message": null
+        },
+        "reason": "Both reports involve the Select All command in the PDF viewer.",
+        "difference": "This report concerns a command staying enabled in Presentation Mode. The query concerns menu items becoming selected.",
+        "field": "symptom"
+      },
+      {
+        "issue_id": 1815391,
+        "title": "Broken text selection and highlighting in pdf.js",
+        "score": 55,
+        "evidence": {
+          "symptom": {
+            "value": "Selected text is wrong; selection highlighting is shifted; highlight wrong word",
+            "quote": "- Selected text is wrong \n- Selection highlighting is shifted.\n- Highlight wrong word"
+          },
+          "reproduction_steps": {
+            "value": "Open https://www.africau.edu/images/default/sample.pdf; select text with mouse drag from 'C' to 'd' of 'Continued' at the last sentence; copy; paste in other application",
+            "quote": "1. Open https://www.africau.edu/images/default/sample.pdf\n2. Select text with mouse drag e.g from `C` to `d` of `Continued` at the last sentence.\n3. Copy\n4. Paste other application etc."
+          },
+          "component": {
+            "value": "pdf.js",
+            "quote": "Broken text selection and highlighting in pdf.js [Tracking Requested - why for this release]: Broken text selection and highlighting."
+          },
+          "environment": null,
+          "error_message": null
+        },
+        "reason": "Both reports describe unexpected highlighting while selecting content in the PDF viewer.",
+        "difference": "The candidate highlights the wrong document text. The query highlights menu items.",
+        "field": "symptom"
+      },
+      {
+        "issue_id": 1817518,
+        "title": "Context menu items stay highlighted after moving cursor away from them",
+        "score": 55,
+        "evidence": {
+          "symptom": {
+            "value": "Menu item stays highlighted",
+            "quote": "Menu item stays highlighted"
+          },
+          "reproduction_steps": {
+            "value": "Right click a webpage, hover context menu items with your cursor, move your cursor away from the context menu",
+            "quote": "1) Right click a webpage\n2) Hover context menu items with your cursor\n3) Move your cursor away from the context menu"
+          },
+          "component": null,
+          "environment": null,
+          "error_message": null
+        },
+        "reason": "A menu item stays highlighted in both reports.",
+        "difference": "The candidate describes moving the pointer away from a menu item. The query triggers the highlight with Select All in a PDF.",
+        "field": "reproduction_steps"
+      },
+      {
+        "issue_id": 1759709,
+        "title": "Text selection is extended when searching for copied text in pdf",
+        "score": 40,
+        "evidence": {
+          "symptom": {
+            "value": "The phrase is highlighted but the text-selection is extended",
+            "quote": "**Actual results:**\nThe phrase is highlighted but the text-selection is extended (see screenshot)"
+          },
+          "reproduction_steps": {
+            "value": "Open Firefox; Navigate to https://unec.edu.az/application/uploads/2014/12/pdf-sample.pdf; Open the find-in-text search bar (ctrl+f/ cmd+f); Highlight and copy the phrase \"all of the fonts\" from the first sentence; Paste it into the search bar",
+            "quote": "1) Open Firefox\n2) Navigate to https://unec.edu.az/application/uploads/2014/12/pdf-sample.pdf\n3) Open the find-in-text search bar (ctrl+f/ cmd+f)\n4) Highlight and copy the following phrase from the first sentence of the text \"all of the fonts\"\n5) Paste it into the search bar"
+          },
+          "component": {
+            "value": "pdf text selection and search",
+            "quote": "Text selection is extended when searching for copied text in pdf **Steps to reproduce:**"
+          },
+          "environment": null,
+          "error_message": null
+        },
+        "reason": "Both reports involve text selection and highlighting inside a PDF.",
+        "difference": "The candidate follows a search for copied text. The query follows the Select All command.",
+        "field": "reproduction_steps"
+      }
+    ]
+  },
+  {
+    "issue_id": 1818964,
+    "title": "opening folder of bookmark issue",
+    "description": "User Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:109.0) Gecko/20100101 Firefox/112.0\n\nSteps to reproduce:\n\nfirefox nightly : 112.0a1 (2023-02-26) (64 bits)\n\nregression\n\nHave a folder on the \"personal bar\" \n  -> have 2 bookmarks in this folder\n  -> Click right on the folder and ask to \"open all the bookmarks\".\n\n\nActual results:\n\nnothing\n\n\nExpected results:\n\nPreviously it was opening the 2 bookmarks.",
+    "evidence": {
+      "symptom": {
+        "value": "Nothing happens when trying to open all bookmarks in a folder on the personal bar",
+        "quote": "nothing"
+      },
+      "reproduction_steps": {
+        "value": "Have a folder on the personal bar with 2 bookmarks, right-click the folder and select 'open all the bookmarks'",
+        "quote": "Have a folder on the \"personal bar\" \n  -> have 2 bookmarks in this folder\n  -> Click right on the folder and ask to \"open all the bookmarks\"."
+      },
+      "component": {
+        "value": "Bookmarks folder open all functionality",
+        "quote": "opening folder of bookmark issue User Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:109.0) Gecko/20100101 Firefox/112.0"
+      },
+      "environment": {
+        "value": "Firefox nightly 112.0a1 (2023-02-26) (64 bits) on Windows 10 (64-bit)",
+        "quote": "opening folder of bookmark issue User Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:109.0) Gecko/20100101 Firefox/112.0\n\nSteps to reproduce:\n\nfirefox nightly : 112.0a1 (2023-02-26) (64 bits)"
+      },
+      "error_message": null
+    },
+    "matches": [
+      {
+        "issue_id": 1818800,
+        "title": "`Open All Bookmarks` contextmenu option not working at all now",
+        "score": 90,
+        "evidence": {
+          "symptom": {
+            "value": "`Open All Bookmarks` context menu option is non functional",
+            "quote": "`Open All Bookmarks` contextmenu option not working at all now User Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:109.0) Gecko/20100101 Firefox/112.0"
+          },
+          "reproduction_steps": {
+            "value": "Opened browser, went to a usual bookmark folder and right clicked to 'Open All Bookmarks' which does nothing",
+            "quote": "opened browser, went to a usual bookmark folder and right clicked to \"Open All Bookmarks\"  and it again is doing nothing. non functional.   Open all in Tabs option is now working after this morning's update 112.0a1 (2023-02-24) (64-bit)"
+          },
+          "component": {
+            "value": "Bookmarks context menu option 'Open All Bookmarks'",
+            "quote": "`Open All Bookmarks` contextmenu option not working at all now User Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:109.0) Gecko/20100101 Firefox/112.0"
+          },
+          "environment": {
+            "value": "Mozilla Firefox 112.0 on Windows NT 10.0 (64-bit)",
+            "quote": "`Open All Bookmarks` contextmenu option not working at all now User Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:109.0) Gecko/20100101 Firefox/112.0"
+          },
+          "error_message": null
+        },
+        "reason": "Both reporters right-click a bookmark folder, choose Open All Bookmarks, and see nothing open.",
+        "difference": null,
+        "field": "reproduction_steps"
+      },
+      {
+        "issue_id": 1818547,
+        "title": "\"Open All in Tabs\" Bookmarks menu option stopped working",
+        "score": 85,
+        "evidence": {
+          "symptom": {
+            "value": "\"Open All in Tabs\" Bookmarks menu option stopped working",
+            "quote": "\"Open All in Tabs\" Bookmarks menu option stopped working User Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:109.0) Gecko/20100101 Firefox/112.0"
+          },
+          "reproduction_steps": {
+            "value": "Have bookmarks in a folder; Open the Bookmarks menu from the macOS menubar; Point to the folder of bookmarks, and choose Open All in Tabs",
+            "quote": "0. Have bookmarks in a folder\n1. Open the Bookmarks menu from the macOS menubar.\n2. Point to the folder of bookmarks, and choose Open All in Tabs."
+          },
+          "component": {
+            "value": "Bookmarks menu option \"Open All in Tabs\"",
+            "quote": "\"Open All in Tabs\" Bookmarks menu option stopped working User Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:109.0) Gecko/20100101 Firefox/112.0"
+          },
+          "environment": {
+            "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:109.0) Gecko/20100101 Firefox/112.0",
+            "quote": "\"Open All in Tabs\" Bookmarks menu option stopped working User Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:109.0) Gecko/20100101 Firefox/112.0"
+          },
+          "error_message": null
+        },
+        "reason": "Both commands are meant to open every bookmark in a folder, and both leave the tabs closed.",
+        "difference": "The candidate uses the macOS menu bar. The query uses a folder’s right-click menu on Windows.",
+        "field": "reproduction_steps"
+      },
+      {
+        "issue_id": 1802688,
+        "title": "'Open All in Tabs' bookmarks option doesn't open the tabs in the current container",
+        "score": 40,
+        "evidence": {
+          "symptom": {
+            "value": "The tabs are opened in the default container (No Container).",
+            "quote": "The tabs are opened in the default container (No Container)."
+          },
+          "reproduction_steps": {
+            "value": "1. Add several sites in the same bookmarks folder in the Bookmarks Toolbar\n2. Open a new tab in a container\n3. In this tab, open the bookmarks folder created in the first step and click \"Open All in Tabs\" menu item at the end of the bookmarks list",
+            "quote": "1. Add several sites in the same bookmarks folder in the Bookmarks Toolbar\n2. Open a new tab in a container\n3. In this tab, open the bookmarks folder created in the first step and click \"Open All in Tabs\" menu item at the end of the bookmarks list"
+          },
+          "component": {
+            "value": "'Open All in Tabs' bookmarks option",
+            "quote": "'Open All in Tabs' bookmarks option doesn't open the tabs in the current container User Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:109.0) Gecko/20100101 Firefox/109.0"
+          },
+          "environment": {
+            "value": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:109.0) Gecko/20100101 Firefox/109.0",
+            "quote": "'Open All in Tabs' bookmarks option doesn't open the tabs in the current container User Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:109.0) Gecko/20100101 Firefox/109.0"
+          },
+          "error_message": null
+        },
+        "reason": "Both reporters try to open the contents of a bookmarks folder together.",
+        "difference": "The candidate opens the tabs in the wrong container. The query opens no tabs.",
+        "field": "symptom"
+      },
+      {
+        "issue_id": 1786618,
+        "title": "Folders Inside Folders In Bookmarks Bar Does Not Show",
+        "score": 40,
+        "evidence": {
+          "symptom": {
+            "value": "The contents inside of folder \"Test 2\" do not slide out or appear, so I am not able to go into those bookmarks inside of the \"Test 2\" Folder, which is a sub-folder of \"Test\".",
+            "quote": "The contents inside of folder \"Test 2\" do not slide out or appear, so I am not able to go into those bookmarks inside of the \"Test 2\" Folder, which is a sub-folder of \"Test\"."
+          },
+          "reproduction_steps": {
+            "value": "1. Be On The Latest Nightly Firefox Version\n2. Have folders inside of your Bookmarks Bar\n3. Have another folder inside of that folder. Example: Folder \"Test\" > Folder \"Test 2\"\n4. Go inside of the folder \"Test\"\n5. Hover your mouse over the nested folder \"Test 2\".",
+            "quote": "1. Be On The Latest Nightly Firefox Version\n2. Have folders inside of your Bookmarks Bar\n3. Have another folder inside of that folder. Example: Folder \"Test\" > Folder \"Test 2\"\n4. Go inside of the folder \"Test\"\n5. Hover your mouse over the nested folder \"Test 2\"."
+          },
+          "component": null,
+          "environment": {
+            "value": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:106.0) Gecko/20100101 Firefox/106.0",
+            "quote": "Folders Inside Folders In Bookmarks Bar Does Not Show User Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:106.0) Gecko/20100101 Firefox/106.0"
+          },
+          "error_message": null
+        },
+        "reason": "Both reports concern access to bookmarks through a folder on the bookmarks bar.",
+        "difference": "The candidate cannot reveal a nested folder. The query can select the folder command, but it opens no tabs.",
+        "field": "symptom"
+      },
+      {
+        "issue_id": 1786617,
+        "title": "Folders Inside Folders In Bookmarks Bar Does Not Show",
+        "score": 40,
+        "evidence": {
+          "symptom": {
+            "value": "The contents inside of folder \"Test 2\" do not slide out or appear, so I am not able to go into those bookmarks inside of the \"Test 2\" Folder, which is a sub-folder of \"Test\".",
+            "quote": "The contents inside of folder \"Test 2\" do not slide out or appear, so I am not able to go into those bookmarks inside of the \"Test 2\" Folder, which is a sub-folder of \"Test\"."
+          },
+          "reproduction_steps": {
+            "value": "1. Be On The Latest Nightly Firefox Version\n2. Have folders inside of your Bookmarks Bar\n3. Have another folder inside of that folder. Example: Folder \"Test\" > Folder \"Test 2\"\n4. Go inside of the folder \"Test\"\n5. Hover your mouse over the nested folder \"Test 2\".",
+            "quote": "1. Be On The Latest Nightly Firefox Version\n2. Have folders inside of your Bookmarks Bar\n3. Have another folder inside of that folder. Example: Folder \"Test\" > Folder \"Test 2\"\n4. Go inside of the folder \"Test\"\n5. Hover your mouse over the nested folder \"Test 2\"."
+          },
+          "component": null,
+          "environment": {
+            "value": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:106.0) Gecko/20100101 Firefox/106.0",
+            "quote": "Folders Inside Folders In Bookmarks Bar Does Not Show User Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:106.0) Gecko/20100101 Firefox/106.0"
+          },
+          "error_message": null
+        },
+        "reason": "Both reports describe a bookmarks-bar folder action that fails to expose its contents.",
+        "difference": "The candidate concerns opening a nested submenu. The query concerns opening the bookmarks as tabs.",
+        "field": "symptom"
+      }
+    ]
+  }
+]

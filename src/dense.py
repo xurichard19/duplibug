@@ -1,9 +1,17 @@
+from functools import lru_cache
 from hashlib import sha256
 from pathlib import Path
 import numpy as np
 
 model_name = "sentence-transformers/all-MiniLM-L6-v2"
 index = Path("data/index")
+
+
+@lru_cache(maxsize=1)
+def encoder():
+    from sentence_transformers import SentenceTransformer
+
+    return SentenceTransformer(model_name)
 
 
 def load_embeddings(ids, texts):
@@ -16,10 +24,7 @@ def load_embeddings(ids, texts):
         if cache.read_text() == key and np.array_equal(ids, np.load(rows)):
             return np.load(vectors)
 
-    from sentence_transformers import SentenceTransformer
-
-    model = SentenceTransformer(model_name)
-    embeddings = model.encode(texts, normalize_embeddings=True, show_progress_bar=True)
+    embeddings = encoder().encode(texts, normalize_embeddings=True, show_progress_bar=True)
     index.mkdir(parents=True, exist_ok=True)
     cache.unlink(missing_ok=True)
     np.save(vectors, embeddings)
