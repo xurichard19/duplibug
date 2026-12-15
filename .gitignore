@@ -2,3 +2,4 @@ proposal.pdf
 
 data/
 __pycache__/
+.env

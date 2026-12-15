@@ -2,5 +2,6 @@ networkx
 numpy
 pandas>=2.0
 requests
+python-dotenv
 scikit-learn
 sentence-transformers
