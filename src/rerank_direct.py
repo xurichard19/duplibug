@@ -50,11 +50,20 @@ def score_pair(session, cache, url, model, query, candidate, instruction=prompt)
             continue
         response.raise_for_status()
         value = response.json()["choices"][0]["message"]["content"]
-        if isinstance(value, str) and re.fullmatch(r"100|[1-9]?[0-9]", value.strip()):
-            score = int(value)
+        if "response_format" in body:
+            try:
+                parsed = json.loads(value or "")
+            except ValueError:
+                parsed = None
+            score = parsed.get("score") if isinstance(parsed, dict) else None
+        else:
+            score = int(value) if isinstance(value, str) and re.fullmatch(r"100|[1-9]?[0-9]", value.strip()) else None
+        if type(score) is int and 0 <= score <= 100:
             cache.execute("insert or replace into scores values (?, ?)", (key, score))
             cache.commit()
             return score
+        body["response_format"] = {"type": "json_object"}
+        body["messages"][0]["content"] = instruction + '\nFormat the rating as a JSON object with one integer field "score".'
     raise ValueError("model did not return an integer from 0 to 100")
 
 

@@ -1,4 +1,5 @@
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 import json
 import os
@@ -11,9 +12,11 @@ import requests
 from dotenv import load_dotenv
 
 if __package__:
+    from .evaluate import evaluate
     from .rerank_direct import score_pair
     from .retrieve import load_reports
 else:
+    from evaluate import evaluate
     from rerank_direct import score_pair
     from retrieve import load_reports
 
@@ -79,9 +82,10 @@ def extract(session, db, url, model, text):
                 raise
             body["messages"][0]["content"] = f"{prompt}\nCheck your output: {error}."
             continue
-        db.execute("insert or replace into reports values (?, ?)", (key, json.dumps(evidence)))
+        # overlapping queries share the first saved extraction
+        db.execute("insert or ignore into reports values (?, ?)", (key, json.dumps(evidence)))
         db.commit()
-        return evidence
+        return json.loads(db.execute("select evidence from reports where key = ?", (key,)).fetchone()[0])
 
 
 def rerank(session, output, query, pool, url, model):
@@ -110,17 +114,70 @@ def rerank(session, output, query, pool, url, model):
     print(f"saved {len(pool)} ranked candidates to {path}")
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--query_id", type=int, required=True)
-    parser.add_argument("--rerank", action="store_true", help="score candidates from saved evidence")
-    args = parser.parse_args()
-    query = args.query_id
-    pool = pd.read_csv("splits/dev_hybrid_top20.csv")
-    pool = pool[pool.query_id == query].sort_values("rank")
+def run_query(query, pool, texts, output, url, model, api_key, *, extract_evidence, score):
     candidates = pool.candidate_id.tolist()
     if len(candidates) != 20 or len(set([query, *candidates])) != 21:
-        parser.error("choose a dev query with 20 unique frozen candidates")
+        raise ValueError(f"expected 20 unique frozen candidates for query {query}")
+
+    with requests.Session() as session:
+        session.headers.update({"Authorization": f"Bearer {api_key}"})
+        if extract_evidence:
+            reports = []
+            with sqlite3.connect(output / "evidence.sqlite") as db:
+                db.execute("create table if not exists reports (key text primary key, evidence text)")
+                for issue in [query, *candidates]:
+                    evidence = extract(session, db, url, model, texts.at[issue])
+                    reports.append({"issue_id": issue, **evidence})
+            path = output / f"dev_{query}_evidence.json"
+            saved = {"query_id": query, "model": model, "reports": reports}
+            path.with_suffix(".tmp").write_text(json.dumps(saved, indent=2, ensure_ascii=False) + "\n")
+            path.with_suffix(".tmp").replace(path)
+        if score:
+            rerank(session, output, query, pool, url, model)
+
+
+def compare_dev(output, frozen, times):
+    queries = pd.read_csv("splits/dev_queries.csv").query_id
+    if set(queries) != set(frozen.query_id):
+        raise ValueError("frozen candidates do not cover the dev split")
+    structured = pd.concat([pd.read_csv(output / f"dev_{q}_structured_top20.csv") for q in queries])
+    path = output / "dev_structured_top20.csv"
+    pending = path.with_suffix(".tmp")
+    structured.to_csv(pending, index=False)
+    groups = pd.read_csv("data/processed/groups.csv").set_index("issue_id").group_id
+    pairs = ["query_id", "candidate_id"]
+    expected = set(frozen[pairs].itertuples(index=False, name=None))
+    methods = {"hybrid": Path("splits/dev_hybrid_top20.csv"),
+               "direct": output.parent / "direct/dev_direct_top20.csv", "structured": pending}
+    metrics = []
+    for method, rankings in methods.items():
+        rows = pd.read_csv(rankings)
+        if set(rows[pairs].itertuples(index=False, name=None)) != expected:
+            raise ValueError(f"{method} used different candidates")
+        best = evaluate(rankings, queries, times, groups)
+        metrics.append({"method": method, "queries": len(best),
+                        **{f"Hit@{k}": (best <= k).mean() for k in (1, 5, 20)}})
+    pending.replace(path)
+    summary = pd.DataFrame(metrics)
+    summary.to_csv(output / "dev_comparison.csv", index=False)
+    print(summary.to_string(index=False))
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--query_id", type=int)
+    mode.add_argument("--dev", action="store_true", help="extract, rank and compare the full dev split")
+    parser.add_argument("--rerank", action="store_true", help="score one query from saved evidence")
+    args = parser.parse_args()
+    if args.dev and args.rerank:
+        parser.error("--rerank is for a single --query_id")
+
+    frozen = pd.read_csv("splits/dev_hybrid_top20.csv")
+    if args.query_id is not None:
+        frozen = frozen[frozen.query_id == args.query_id]
+        if frozen.empty:
+            parser.error("query is missing from the dev split")
 
     load_dotenv(".env")
     api_key = os.getenv("OPENAI_API_KEY")
@@ -130,27 +187,23 @@ def main():
     url = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/") + "/chat/completions"
     output = Path("data/results/structured")
     output.mkdir(parents=True, exist_ok=True)
-    if args.rerank:
-        with requests.Session() as session:
-            session.headers.update({"Authorization": f"Bearer {api_key}"})
-            rerank(session, output, query, pool, url, model)
-        return
+    texts = None
+    if not args.rerank:
+        reports = load_reports().set_index("issue_id")
+        texts = reports.text.str.slice(0, 6000)
 
-    texts = load_reports().set_index("issue_id")["text"].str.slice(0, 6000)
-    # extract each report independently and cache its evidence
-    reports = []
-    with requests.Session() as session, sqlite3.connect(output / "evidence.sqlite") as db:
-        session.headers.update({"Authorization": f"Bearer {api_key}"})
-        db.execute("create table if not exists reports (key text primary key, evidence text)")
-        for issue in [query, *candidates]:
-            evidence = extract(session, db, url, model, texts.at[issue])
-            reports.append({"issue_id": issue, **evidence})
-            print(f"checked report {issue} ({len(reports)}/21)", flush=True)
+    def run(item):
+        query, pool = item
+        run_query(query, pool.sort_values("rank"), texts, output, url, model, api_key,
+                  extract_evidence=not args.rerank, score=args.rerank or args.dev)
 
-    path = output / f"dev_{query}_evidence.json"
-    path.with_suffix(".tmp").write_text(json.dumps({"query_id": query, "model": model, "reports": reports},
-                                                  indent=2, ensure_ascii=False) + "\n")
-    path.with_suffix(".tmp").replace(path)
+    pools = frozen.groupby("query_id", sort=False)
+    if args.dev:
+        with ThreadPoolExecutor(max_workers=8) as workers:
+            list(workers.map(run, pools))
+        compare_dev(output, frozen, reports.created_at)
+    else:
+        run(next(iter(pools)))
 
 
 if __name__ == "__main__":
