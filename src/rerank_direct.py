@@ -1,4 +1,5 @@
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
@@ -71,7 +72,10 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--query_id", type=int)
     parser.add_argument("--split", choices=["dev", "test"], default="dev")
+    parser.add_argument("--workers", type=int, default=1, help="number of queries to score in parallel")
     args = parser.parse_args()
+    if args.workers < 1:
+        parser.error("--workers must be positive")
     load_dotenv(".env")
     api_key = os.getenv("OPENAI_API_KEY")
     if not api_key:
@@ -87,25 +91,28 @@ def main():
             parser.error(f"query {args.query_id} is missing from the {args.split} split")
 
     # send only the cleaned report text, capped equally for both reports
-    texts = reports["text"].str.slice(0, 6000)
+    texts = reports["text"].str.slice(0, 6000).to_dict()
     output = Path("data/results/direct")
     output.mkdir(parents=True, exist_ok=True)
     run = args.split if args.query_id is None else f"{args.split}_{args.query_id}"
-    rankings = []
-    with requests.Session() as session, sqlite3.connect(output / "scores.sqlite") as cache:
-        session.headers.update({"Authorization": f"Bearer {api_key}"})
-        cache.execute("create table if not exists scores (key text primary key, score integer)")
-        for query_id, pool in candidates.groupby("query_id", sort=False):
+    def rank_query(item):
+        query_id, pool = item
+        with requests.Session() as session, sqlite3.connect(output / "scores.sqlite") as cache:
+            session.headers.update({"Authorization": f"Bearer {api_key}"})
+            cache.execute("create table if not exists scores (key text primary key, score integer)")
             # keep hybrid order when the model gives candidates the same score
             pool = pool.sort_values("rank").copy()
             pool["score"] = [
-                score_pair(session, cache, url, model, texts.at[query_id], texts.at[candidate_id])
+                score_pair(session, cache, url, model, texts[query_id], texts[candidate_id])
                 for candidate_id in pool.candidate_id
             ]
-            pool = pool.sort_values("score", ascending=False, kind="stable")
-            pool["rank"] = range(1, len(pool) + 1)
-            rankings.append(pool)
-            print(f"scored query {query_id} ({len(rankings)}/{candidates.query_id.nunique()})", flush=True)
+        pool = pool.sort_values("score", ascending=False, kind="stable")
+        pool["rank"] = range(1, len(pool) + 1)
+        print(f"scored query {query_id}", flush=True)
+        return pool
+
+    with ThreadPoolExecutor(max_workers=args.workers) as workers:
+        rankings = list(workers.map(rank_query, candidates.groupby("query_id", sort=False)))
 
     path = output / f"{run}_direct_top20.csv"
     pending = path.with_suffix(".tmp")

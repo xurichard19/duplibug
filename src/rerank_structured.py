@@ -88,9 +88,9 @@ def extract(session, db, url, model, text):
         return json.loads(db.execute("select evidence from reports where key = ?", (key,)).fetchone()[0])
 
 
-def rerank(session, output, query, pool, url, model):
+def rerank(session, output, query, pool, url, model, split="dev"):
     # score the frozen candidates using only their saved evidence
-    path = output / f"dev_{query}_evidence.json"
+    path = output / f"{split}_{query}_evidence.json"
     saved = json.loads(path.read_text())
     reports = saved["reports"]
     by_id = {r["issue_id"]: {field: r[field] for field in fields} for r in reports}
@@ -107,14 +107,14 @@ def rerank(session, output, query, pool, url, model):
         ]
     pool = pool.sort_values("score", ascending=False, kind="stable")
     pool["rank"] = range(1, len(pool) + 1)
-    path = output / f"dev_{query}_structured_top20.csv"
+    path = output / f"{split}_{query}_structured_top20.csv"
     pending = path.with_suffix(".tmp")
     pool.to_csv(pending, index=False)
     pending.replace(path)
     print(f"saved {len(pool)} ranked candidates to {path}")
 
 
-def run_query(query, pool, texts, output, url, model, api_key, *, extract_evidence, score):
+def run_query(query, pool, texts, output, url, model, api_key, *, extract_evidence, score, split="dev"):
     candidates = pool.candidate_id.tolist()
     if len(candidates) != 20 or len(set([query, *candidates])) != 21:
         raise ValueError(f"expected 20 unique frozen candidates for query {query}")
@@ -126,29 +126,42 @@ def run_query(query, pool, texts, output, url, model, api_key, *, extract_eviden
             with sqlite3.connect(output / "evidence.sqlite") as db:
                 db.execute("create table if not exists reports (key text primary key, evidence text)")
                 for issue in [query, *candidates]:
-                    evidence = extract(session, db, url, model, texts.at[issue])
+                    try:
+                        evidence = extract(session, db, url, model, texts[issue])
+                    except ValueError as error:
+                        raise ValueError(f"query {query}, report {issue}: {error}") from error
                     reports.append({"issue_id": issue, **evidence})
-            path = output / f"dev_{query}_evidence.json"
+            path = output / f"{split}_{query}_evidence.json"
             saved = {"query_id": query, "model": model, "reports": reports}
             path.with_suffix(".tmp").write_text(json.dumps(saved, indent=2, ensure_ascii=False) + "\n")
             path.with_suffix(".tmp").replace(path)
         if score:
-            rerank(session, output, query, pool, url, model)
+            rerank(session, output, query, pool, url, model, split)
 
 
-def compare_dev(output, frozen, times):
-    queries = pd.read_csv("splits/dev_queries.csv").query_id
+def collect_rankings(output, frozen, split):
+    queries = pd.read_csv(f"splits/{split}_queries.csv").query_id
     if set(queries) != set(frozen.query_id):
-        raise ValueError("frozen candidates do not cover the dev split")
-    structured = pd.concat([pd.read_csv(output / f"dev_{q}_structured_top20.csv") for q in queries])
-    path = output / "dev_structured_top20.csv"
+        raise ValueError(f"frozen candidates do not cover the {split} split")
+    structured = pd.concat([pd.read_csv(output / f"{split}_{q}_structured_top20.csv") for q in queries])
+    pairs = ["query_id", "candidate_id"]
+    expected = frozen.sort_values(pairs)[pairs].reset_index(drop=True)
+    if not structured.sort_values(pairs)[pairs].reset_index(drop=True).equals(expected):
+        raise ValueError("structured rankings used different candidates")
+    path = output / f"{split}_structured_top20.csv"
     pending = path.with_suffix(".tmp")
     structured.to_csv(pending, index=False)
+    pending.replace(path)
+    return path
+
+
+def compare_dev(output, frozen, times, structured_path):
+    queries = pd.read_csv("splits/dev_queries.csv").query_id
     groups = pd.read_csv("data/processed/groups.csv").set_index("issue_id").group_id
     pairs = ["query_id", "candidate_id"]
     expected = set(frozen[pairs].itertuples(index=False, name=None))
     methods = {"hybrid": Path("splits/dev_hybrid_top20.csv"),
-               "direct": output.parent / "direct/dev_direct_top20.csv", "structured": pending}
+               "direct": output.parent / "direct/dev_direct_top20.csv", "structured": structured_path}
     metrics = []
     for method, rankings in methods.items():
         rows = pd.read_csv(rankings)
@@ -157,7 +170,6 @@ def compare_dev(output, frozen, times):
         best = evaluate(rankings, queries, times, groups)
         metrics.append({"method": method, "queries": len(best),
                         **{f"Hit@{k}": (best <= k).mean() for k in (1, 5, 20)}})
-    pending.replace(path)
     summary = pd.DataFrame(metrics)
     summary.to_csv(output / "dev_comparison.csv", index=False)
     print(summary.to_string(index=False))
@@ -165,19 +177,29 @@ def compare_dev(output, frozen, times):
 
 def main():
     parser = argparse.ArgumentParser()
-    mode = parser.add_mutually_exclusive_group(required=True)
+    mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--query_id", type=int)
     mode.add_argument("--dev", action="store_true", help="extract, rank and compare the full dev split")
+    parser.add_argument("--split", choices=["dev", "test"], default=None)
     parser.add_argument("--rerank", action="store_true", help="score one query from saved evidence")
+    parser.add_argument("--workers", type=int, default=8, help="number of queries to process in parallel")
     args = parser.parse_args()
-    if args.dev and args.rerank:
+    if args.workers < 1:
+        parser.error("--workers must be positive")
+    if args.dev and args.split == "test":
+        parser.error("choose either --dev or --split test")
+    if args.query_id is None and not (args.dev or args.split):
+        parser.error("choose a query or a full split")
+    split = args.split or "dev"
+    full_split = args.query_id is None
+    if full_split and args.rerank:
         parser.error("--rerank is for a single --query_id")
 
-    frozen = pd.read_csv("splits/dev_hybrid_top20.csv")
+    frozen = pd.read_csv(f"splits/{split}_hybrid_top20.csv")
     if args.query_id is not None:
         frozen = frozen[frozen.query_id == args.query_id]
         if frozen.empty:
-            parser.error("query is missing from the dev split")
+            parser.error(f"query is missing from the {split} split")
 
     load_dotenv(".env")
     api_key = os.getenv("OPENAI_API_KEY")
@@ -190,18 +212,22 @@ def main():
     texts = None
     if not args.rerank:
         reports = load_reports().set_index("issue_id")
-        texts = reports.text.str.slice(0, 6000)
+        texts = reports.text.str.slice(0, 6000).to_dict()
 
     def run(item):
         query, pool = item
         run_query(query, pool.sort_values("rank"), texts, output, url, model, api_key,
-                  extract_evidence=not args.rerank, score=args.rerank or args.dev)
+                  extract_evidence=not args.rerank, score=args.rerank or full_split, split=split)
 
     pools = frozen.groupby("query_id", sort=False)
-    if args.dev:
-        with ThreadPoolExecutor(max_workers=8) as workers:
-            list(workers.map(run, pools))
-        compare_dev(output, frozen, reports.created_at)
+    if full_split:
+        with ThreadPoolExecutor(max_workers=args.workers) as workers:
+            jobs = [workers.submit(run, pool) for pool in pools]
+        for job in jobs:
+            job.result()
+        path = collect_rankings(output, frozen, split)
+        if split == "dev":
+            compare_dev(output, frozen, reports.created_at, path)
     else:
         run(next(iter(pools)))
 

@@ -29,5 +29,11 @@ structured evidence extraction
 - `data/results/structured/dev_structured_top20.csv` - structured rankings for all 600 dev pairs
 - `data/results/structured/dev_comparison.csv` - hybrid, direct, and structured hit rates. run the full direct reranker first
 
+held-out test run
+
+- `python3 src/rerank_direct.py --split test --workers 8` - score all 2,000 test pairs from the report text
+- `python3 src/rerank_structured.py --split test` - extract evidence and score the same pairs
+- `data/results/direct/test_direct_top20.csv` and `data/results/structured/test_structured_top20.csv` - final rankings for the 100 test queries
+
 ---
 richard xu, xingjian ren
