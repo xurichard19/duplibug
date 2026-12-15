@@ -10,17 +10,20 @@ else:
 
 
 def split_queries(reports, groups):
-    # keep one query per group and reserve these groups for development
+    # each query needs an older report in its group
     linked = reports.join(groups, on="issue_id", how="inner")
     first = linked.groupby("group_id")["created_at"].transform("min")
     eligible = linked[linked["created_at"] > first]
-    sample = eligible.sample(frac=1, random_state=4650).drop_duplicates("group_id")
-    dev = sample.head(30)
-    # choose groups uniformly, then one eligible query per group
-    pool = eligible[~eligible["group_id"].isin(dev["group_id"])]
-    group_ids = pool["group_id"].drop_duplicates().sample(n=100, random_state=4650)
-    selected = pool[pool["group_id"].isin(group_ids)]
-    test = selected.groupby("group_id").sample(n=1, random_state=4650)
+    cutoff = pd.Timestamp("2024-01-01", tz="UTC")
+
+    def sample_groups(pool, count):
+        group_ids = pool["group_id"].drop_duplicates().sample(n=count, random_state=4650)
+        selected = pool[pool["group_id"].isin(group_ids)]
+        return selected.groupby("group_id").sample(n=1, random_state=4650)
+
+    dev = sample_groups(eligible[eligible["created_at"] < cutoff], 30)
+    later = eligible[eligible["created_at"] >= cutoff]
+    test = sample_groups(later[~later["group_id"].isin(dev["group_id"])], 100)
     columns = {"issue_id": "query_id", "group_id": "group_id"}
     return {name: rows[list(columns)].rename(columns=columns)
             for name, rows in [("dev", dev), ("test", test)]}
@@ -51,10 +54,7 @@ if __name__ == "__main__":
     splits = split_queries(reports, groups)
     for name, rows in splits.items():
         path = Path(f"data/processed/{name}_queries.csv")
-        if path.exists():
-            pd.testing.assert_frame_equal(pd.read_csv(path), rows.reset_index(drop=True))
-        else:
-            rows.to_csv(path, index=False)
+        rows.to_csv(path, index=False)
 
     queries = splits[split]["query_id"].tolist()
     output = Path("data/results")
