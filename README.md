@@ -23,6 +23,8 @@ structured evidence extraction
 
 - `python3 src/rerank_structured.py --query_id 1844982` - extract evidence for one dev query and its 20 candidates
 - `data/results/structured/dev_1844982_evidence.json` - five fields per report, with source quotes or null
+- `python3 src/rerank_structured.py --query_id 1844982 --rerank` - score the same 20 candidates using their saved evidence
+- `data/results/structured/dev_1844982_structured_top20.csv` - candidates ranked by duplicate score (0 to 100). ties keep hybrid order
 
 ---
 richard xu, xingjian ren

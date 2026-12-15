@@ -28,13 +28,13 @@ prompt = (
 )
 
 
-def score_pair(session, cache, url, model, query, candidate):
+def score_pair(session, cache, url, model, query, candidate, instruction=prompt):
     # reuse a score only when the model, settings and input text match
     body = {
         "model": model,
         "temperature": 0,
         "messages": [
-            {"role": "system", "content": prompt},
+            {"role": "system", "content": instruction},
             {"role": "user", "content": json.dumps({"report A": query, "report B": candidate})},
         ],
     }
