@@ -58,7 +58,7 @@ def source_quotes(evidence, lines):
     return evidence
 
 
-def extract(session, db, url, model, text, *, line_one=False):
+def extract(session, db, url, model, text, *, line_one=False, cached_only=False):
     lines = text.splitlines(keepends=True)
     numbered = "".join(f"{i} | {line}" for i, line in enumerate(lines, 1))
     body = {"model": model, "temperature": 0, "response_format": {"type": "json_object"},
@@ -77,6 +77,8 @@ def extract(session, db, url, model, text, *, line_one=False):
     row = db.execute("select evidence from reports where key = ?", (key,)).fetchone()
     if row:
         return json.loads(row[0])
+    if cached_only:
+        return None
 
     for attempt in range(3):
         response = session.post(url, json=body, timeout=90)

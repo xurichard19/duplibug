@@ -10,6 +10,7 @@ streamlit demo
 - saved examples include the top five results, annotated differences, and source excerpts for two firefox reports. they open offline
 - for a new report, run the etl once and set `OPENAI_API_KEY` in `.env`. the first search loads the embedding model and builds the local index if needed
 - live search compares the hybrid top 20, then shows the five highest structured scores. explanations use the extracted fields locally. expand a result to compare the original wording
+- `python3 -m src.benchmark_demo bookmarks` - time a first live submission and five cached repeats. also accepts `pdf` and `tabs`. uses the local embedding model, an empty temporary api cache, and real api calls. timings are saved in `data/results/latency/`
 
 download and process firefox data
 > python3 src/etl.py

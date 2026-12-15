@@ -82,6 +82,11 @@ def search(title, description, created_at, reports, retriever):
 
         def evidence(raw):
             raw = raw[:6000]
+            # reuse a valid single-line fallback before retrying ordinary extraction
+            if len(raw.splitlines()) == 1:
+                saved = extract(session, evidence_db, url, model, raw, line_one=True, cached_only=True)
+                if saved is not None:
+                    return saved
             try:
                 return extract(session, evidence_db, url, model, raw)
             except ValueError:
