@@ -3,6 +3,25 @@ rag based github issue duplicate detection
 
 cs4650
 
+```mermaid
+flowchart TD
+    data["firefox reports from gitbugs"] --> corpus["clean text and index reports"]
+    corpus --> search["search reports older than the query"]
+    query["new bug report"] --> search
+    search --> bm25["bm25 keyword search"]
+    search --> dense["embedding search"]
+    bm25 --> hybrid["fuse rankings and keep the top 20"]
+    dense --> hybrid
+    hybrid --> direct["direct llm reranking"]
+    hybrid --> evidence["extract fields and source quotes"]
+    evidence --> structured["rerank by comparing evidence"]
+    structured --> demo["streamlit shows the top 5 with excerpts"]
+    bm25 -.-> eval["evaluate against known duplicate groups"]
+    hybrid -.-> eval
+    direct -.-> eval
+    structured -.-> eval
+```
+
 ---
 streamlit demo
 
