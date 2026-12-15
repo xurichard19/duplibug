@@ -113,7 +113,6 @@ def rerank(session, output, query, pool, url, model):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--query_id", type=int, required=True)
-    query = parser.parse_args().query_id
     parser.add_argument("--rerank", action="store_true", help="score candidates from saved evidence")
     args = parser.parse_args()
     query = args.query_id
