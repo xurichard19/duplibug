@@ -1,14 +1,17 @@
 # held-out results
 
-100 firefox queries, 20 frozen candidates per query. a hit means at least one older report from the query's duplicate group appears in the top k.
+100 firefox queries. the primary metric is hit@5. a hit means at least one older report from the query's duplicate group appears in the top k. bm25 uses its own keyword top 20. hybrid, direct, and structured share the hybrid top 20.
 
 | method | hit@1 | hit@5 | hit@20 |
 | --- | ---: | ---: | ---: |
+| bm25 | 30/100 | 42/100 | 51/100 |
 | hybrid | 35/100 | 54/100 | 75/100 |
 | direct | 59/100 | 72/100 | 75/100 |
 | structured | 62/100 | 73/100 | 75/100 |
 
-at rank 1, direct gained 26 hits and lost 2 relative to hybrid. structured gained 28 and lost 1. compared with direct, structured gained 5 hits and lost 2 at rank 1, and gained 2 and lost 1 at rank 5. all three methods use the same candidate pool. in 25 queries it contained no known duplicate.
+hybrid found a top-five match for 12 more queries than bm25. reranking the hybrid candidates added 18 top-five hits with direct scoring and 19 with structured scoring, on net.
+
+at rank 1, direct gained 26 hits and lost 2 relative to hybrid. structured gained 28 and lost 1. compared with direct, structured gained 5 hits and lost 2 at rank 1, and gained 2 and lost 1 at rank 5. the hybrid pool contained no known duplicate for 25 queries.
 
 ## line-1 citation repairs
 

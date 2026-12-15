@@ -45,11 +45,46 @@ def evaluate(path, queries, times, groups):
     return best
 
 
+def compare_rankings(output, frozen, times, structured_path, split):
+    queries = pd.read_csv(f"splits/{split}_queries.csv").query_id
+    groups = pd.read_csv("data/processed/groups.csv").set_index("issue_id").group_id
+    pairs = ["query_id", "candidate_id"]
+    expected = set(frozen[pairs].itertuples(index=False, name=None))
+    methods = {"hybrid": Path(f"splits/{split}_hybrid_top20.csv"),
+               "direct": output.parent / "direct" / f"{split}_direct_top20.csv", "structured": structured_path}
+    if split == "test":
+        methods = {"bm25": Path("splits/test_bm25_top20.csv"), **methods}
+    metrics = []
+    ranks = pd.DataFrame(index=pd.Index(queries, name="query_id"))
+    for method, rankings in methods.items():
+        if method in ("direct", "structured"):
+            rows = pd.read_csv(rankings, usecols=pairs)
+            if set(rows[pairs].itertuples(index=False, name=None)) != expected:
+                raise ValueError(f"{method} used different candidates")
+        best = evaluate(rankings, queries, times, groups)
+        ranks[method] = best.astype("Int64")
+        metrics.append({"method": method, "queries": len(best),
+                        **{f"Hit@{k}": (best <= k).mean() for k in (1, 5, 20)}})
+    summary = pd.DataFrame(metrics)
+    summary.to_csv(output / f"{split}_comparison.csv", index=False)
+    if split == "test":
+        ranks.to_csv(output / "test_duplicate_ranks.csv")
+    print(summary.to_string(index=False))
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--split", choices=["dev", "test"], default="dev")
-    split = parser.parse_args().split
+    parser.add_argument("--compare-only", action="store_true", help="evaluate the saved rankings locally")
+    args = parser.parse_args()
+    split = args.split
     reports = load_reports()
+    if args.compare_only:
+        output = Path("data/results/structured")
+        frozen = pd.read_csv(f"splits/{split}_hybrid_top20.csv")
+        compare_rankings(output, frozen, reports.set_index("issue_id").created_at,
+                         output / f"{split}_structured_top20.csv", split)
+        raise SystemExit
     groups = pd.read_csv("data/processed/groups.csv").set_index("issue_id")["group_id"]
     splits = split_queries(reports, groups)
     for name, rows in splits.items():
