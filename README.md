@@ -19,5 +19,10 @@ direct llm reranking
 - full dev set: `python3 src/rerank_direct.py`
 - rankings, metrics, and cached scores are in `data/results/direct/`. rerunning reuses completed pairs
 
+structured evidence extraction
+
+- `python3 src/rerank_structured.py --query_id 1844982` - extract evidence for one dev query and its 20 candidates
+- `data/results/structured/dev_1844982_evidence.json` - five fields per report, with source quotes or null
+
 ---
 richard xu, xingjian ren
