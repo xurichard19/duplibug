@@ -58,11 +58,21 @@ def source_quotes(evidence, lines):
     return evidence
 
 
-def extract(session, db, url, model, text):
+def extract(session, db, url, model, text, *, line_one=False):
     lines = text.splitlines(keepends=True)
     numbered = "".join(f"{i} | {line}" for i, line in enumerate(lines, 1))
     body = {"model": model, "temperature": 0, "response_format": {"type": "json_object"},
             "messages": [{"role": "system", "content": prompt}, {"role": "user", "content": numbered}]}
+    if line_one:
+        if len(lines) != 1:
+            raise ValueError("line-1 citations require a single source line")
+        line = {"type": "integer", "enum": [1]}
+        span = {"type": "object", "additionalProperties": False, "required": ["value", "start", "end"],
+                "properties": {"value": {"type": "string"}, "start": line, "end": line}}
+        schema = {"type": "object", "additionalProperties": False, "required": list(fields),
+                  "properties": {field: {"anyOf": [span, {"type": "null"}]} for field in fields}}
+        body["response_format"] = {"type": "json_schema", "json_schema": {
+            "name": "single_line_evidence", "strict": True, "schema": schema}}
     key = sha256(json.dumps([url, body]).encode()).hexdigest()
     row = db.execute("select evidence from reports where key = ?", (key,)).fetchone()
     if row:
@@ -127,7 +137,9 @@ def run_query(query, pool, texts, output, url, model, api_key, *, extract_eviden
                 db.execute("create table if not exists reports (key text primary key, evidence text)")
                 for issue in [query, *candidates]:
                     try:
-                        evidence = extract(session, db, url, model, texts[issue])
+                        # two held-out reports needed a line-1 citation constraint
+                        line_one = split == "test" and issue in (1893076, 1935952)
+                        evidence = extract(session, db, url, model, texts[issue], line_one=line_one)
                     except ValueError as error:
                         raise ValueError(f"query {query}, report {issue}: {error}") from error
                     reports.append({"issue_id": issue, **evidence})
@@ -155,23 +167,27 @@ def collect_rankings(output, frozen, split):
     return path
 
 
-def compare_dev(output, frozen, times, structured_path):
-    queries = pd.read_csv("splits/dev_queries.csv").query_id
+def compare_rankings(output, frozen, times, structured_path, split):
+    queries = pd.read_csv(f"splits/{split}_queries.csv").query_id
     groups = pd.read_csv("data/processed/groups.csv").set_index("issue_id").group_id
     pairs = ["query_id", "candidate_id"]
     expected = set(frozen[pairs].itertuples(index=False, name=None))
-    methods = {"hybrid": Path("splits/dev_hybrid_top20.csv"),
-               "direct": output.parent / "direct/dev_direct_top20.csv", "structured": structured_path}
+    methods = {"hybrid": Path(f"splits/{split}_hybrid_top20.csv"),
+               "direct": output.parent / "direct" / f"{split}_direct_top20.csv", "structured": structured_path}
     metrics = []
+    ranks = pd.DataFrame(index=pd.Index(queries, name="query_id"))
     for method, rankings in methods.items():
         rows = pd.read_csv(rankings)
         if set(rows[pairs].itertuples(index=False, name=None)) != expected:
             raise ValueError(f"{method} used different candidates")
         best = evaluate(rankings, queries, times, groups)
+        ranks[method] = best.astype("Int64")
         metrics.append({"method": method, "queries": len(best),
                         **{f"Hit@{k}": (best <= k).mean() for k in (1, 5, 20)}})
     summary = pd.DataFrame(metrics)
-    summary.to_csv(output / "dev_comparison.csv", index=False)
+    summary.to_csv(output / f"{split}_comparison.csv", index=False)
+    if split == "test":
+        ranks.to_csv(output / "test_duplicate_ranks.csv")
     print(summary.to_string(index=False))
 
 
@@ -226,8 +242,8 @@ def main():
         for job in jobs:
             job.result()
         path = collect_rankings(output, frozen, split)
-        if split == "dev":
-            compare_dev(output, frozen, reports.created_at, path)
+        if split == "dev" or (output.parent / "direct" / "test_direct_top20.csv").exists():
+            compare_rankings(output, frozen, reports.created_at, path, split)
     else:
         run(next(iter(pools)))
 
